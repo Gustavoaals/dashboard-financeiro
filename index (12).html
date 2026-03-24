@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinDash — Dashboard Financeiro</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0D0F14;
+    --surface: #151820;
+    --surface2: #1C2030;
+    --border: rgba(255,255,255,0.07);
+    --text: #E8EAF0;
+    --muted: #6B7280;
+    --green: #22C55E;
+    --green-dim: rgba(34,197,94,0.12);
+    --red: #EF4444;
+    --red-dim: rgba(239,68,68,0.12);
+    --blue: #3B82F6;
+    --blue-dim: rgba(59,130,246,0.12);
+    --amber: #F59E0B;
+    --accent: #6366F1;
+    --accent-dim: rgba(99,102,241,0.15);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 240px; flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 2rem 1.5rem;
+    display: flex; flex-direction: column;
+    position: fixed; height: 100vh; overflow-y: auto;
+  }
+  .logo {
+    font-size: 1.25rem; font-weight: 700;
+    letter-spacing: -0.02em; margin-bottom: 2.5rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .logo-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--accent); display: flex; align-items: center;
+    justify-content: center; font-size: 0.9rem;
+  }
+  .logo span { color: var(--accent); }
+  .nav-section { margin-bottom: 2rem; }
+  .nav-label {
+    font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 0.75rem; display: block;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 0.6rem 0.75rem; border-radius: 8px;
+    font-size: 0.88rem; cursor: pointer; transition: all 0.15s;
+    color: var(--muted); margin-bottom: 2px;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--accent-dim); color: var(--accent); }
+  .nav-icon { font-size: 1rem; width: 20px; text-align: center; }
+  .sidebar-footer {
+    margin-top: auto;
+    border-top: 1px solid var(--border); padding-top: 1.5rem;
+  }
+  .user-card {
+    display: flex; align-items: center; gap: 0.75rem;
+  }
+  .user-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center;
+    justify-content: center; font-size: 0.8rem; font-weight: 600;
+  }
+  .user-name { font-size: 0.85rem; font-weight: 500; }
+  .user-role { font-size: 0.72rem; color: var(--muted); }
+
+  /* MAIN */
+  .main {
+    margin-left: 240px; flex: 1;
+    padding: 2rem 2.5rem;
+    min-height: 100vh;
+  }
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 2rem;
+  }
+  .page-title { font-size: 1.4rem; font-weight: 600; letter-spacing: -0.01em; }
+  .page-subtitle { font-size: 0.83rem; color: var(--muted); margin-top: 2px; }
+  .topbar-right { display: flex; align-items: center; gap: 1rem; }
+  .period-select {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 0.5rem 1rem;
+    border-radius: 8px; font-family: 'Syne', sans-serif;
+    font-size: 0.83rem; cursor: pointer; outline: none;
+  }
+  .btn-export {
+    background: var(--accent); color: white;
+    border: none; padding: 0.5rem 1.25rem;
+    border-radius: 8px; font-family: 'Syne', sans-serif;
+    font-size: 0.83rem; cursor: pointer; transition: opacity 0.2s;
+  }
+  .btn-export:hover { opacity: 0.85; }
+
+  /* KPI CARDS */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 1rem; margin-bottom: 1.5rem;
+  }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.25rem 1.5rem;
+    transition: border-color 0.2s;
+  }
+  .kpi-card:hover { border-color: rgba(255,255,255,0.15); }
+  .kpi-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem; }
+  .kpi-label { font-size: 0.78rem; color: var(--muted); }
+  .kpi-badge {
+    font-size: 0.7rem; padding: 2px 8px; border-radius: 20px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .badge-up { background: var(--green-dim); color: var(--green); }
+  .badge-down { background: var(--red-dim); color: var(--red); }
+  .kpi-value {
+    font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+  /* CHARTS ROW */
+  .charts-row {
+    display: grid; grid-template-columns: 2fr 1fr;
+    gap: 1rem; margin-bottom: 1.5rem;
+  }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.5rem;
+  }
+  .chart-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 1.5rem;
+  }
+  .chart-title { font-size: 0.95rem; font-weight: 500; }
+  .chart-legend { display: flex; gap: 1rem; }
+  .legend-item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .chart-wrap { position: relative; height: 220px; }
+
+  /* TABLE */
+  .table-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .table-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 1.25rem;
+  }
+  .search-input {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 0.45rem 0.9rem;
+    border-radius: 8px; font-family: 'Syne', sans-serif;
+    font-size: 0.82rem; outline: none; width: 200px;
+    transition: border-color 0.2s;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; font-size: 0.72rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted);
+    padding: 0 1rem 0.75rem; border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 0.85rem 1rem; font-size: 0.85rem;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  .tx-cat {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    font-size: 0.75rem; padding: 3px 10px; border-radius: 20px;
+  }
+  .tx-amount { font-family: 'IBM Plex Mono', monospace; font-size: 0.85rem; }
+  .tx-in { color: var(--green); }
+  .tx-out { color: var(--red); }
+  .tx-status {
+    display: inline-block; font-size: 0.72rem; padding: 2px 8px;
+    border-radius: 20px;
+  }
+  .status-ok { background: var(--green-dim); color: var(--green); }
+  .status-pend { background: rgba(245,158,11,0.12); color: var(--amber); }
+
+  /* BOTTOM ROW */
+  .bottom-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+  @media (max-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(2,1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+    .bottom-row { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">◈</div>
+    Fin<span>Dash</span>
+  </div>
+  <div class="nav-section">
+    <span class="nav-label">Principal</span>
+    <div class="nav-item active"><span class="nav-icon">▦</span> Visão Geral</div>
+    <div class="nav-item"><span class="nav-icon">↕</span> Transações</div>
+    <div class="nav-item"><span class="nav-icon">◎</span> Relatórios</div>
+    <div class="nav-item"><span class="nav-icon">◈</span> Orçamentos</div>
+  </div>
+  <div class="nav-section">
+    <span class="nav-label">Contas</span>
+    <div class="nav-item"><span class="nav-icon">▷</span> Conta Corrente</div>
+    <div class="nav-item"><span class="nav-icon">◇</span> Poupança</div>
+    <div class="nav-item"><span class="nav-icon">△</span> Investimentos</div>
+  </div>
+  <div class="nav-section">
+    <span class="nav-label">Config</span>
+    <div class="nav-item"><span class="nav-icon">⚙</span> Configurações</div>
+  </div>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar">JS</div>
+      <div>
+        <div class="user-name">João Silva</div>
+        <div class="user-role">Admin · Plano Pro</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div>
+      <div class="page-title">Visão Geral</div>
+      <div class="page-subtitle">Atualizado agora · Março 2025</div>
+    </div>
+    <div class="topbar-right">
+      <select class="period-select" onchange="updateData(this.value)">
+        <option value="3">Últimos 3 meses</option>
+        <option value="6" selected>Últimos 6 meses</option>
+        <option value="12">Últimos 12 meses</option>
+      </select>
+      <button class="btn-export" onclick="exportCSV()">↓ Exportar CSV</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Receita Total</span>
+        <span class="kpi-badge badge-up">↑ 12.4%</span>
+      </div>
+      <div class="kpi-value" id="kpi-receita">R$ 48.230</div>
+      <div class="kpi-sub">vs. período anterior</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Despesas</span>
+        <span class="kpi-badge badge-down">↑ 3.2%</span>
+      </div>
+      <div class="kpi-value" id="kpi-despesas">R$ 31.450</div>
+      <div class="kpi-sub">vs. período anterior</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Lucro Líquido</span>
+        <span class="kpi-badge badge-up">↑ 18.7%</span>
+      </div>
+      <div class="kpi-value" id="kpi-lucro">R$ 16.780</div>
+      <div class="kpi-sub">margem de 34.8%</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Transações</span>
+        <span class="kpi-badge badge-up">↑ 7%</span>
+      </div>
+      <div class="kpi-value" id="kpi-tx">284</div>
+      <div class="kpi-sub">este período</div>
+    </div>
+  </div>
+
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Receita vs Despesas</span>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#6366F1"></div>Receita</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#EF4444"></div>Despesas</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Categorias</span>
+      </div>
+      <div class="chart-wrap"><canvas id="doughnutChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-header">
+      <span class="chart-title">Transações Recentes</span>
+      <input class="search-input" type="text" placeholder="🔍 Buscar transação..." oninput="filterTable(this.value)">
+    </div>
+    <table id="txTable">
+      <thead>
+        <tr>
+          <th>Descrição</th>
+          <th>Categoria</th>
+          <th>Data</th>
+          <th>Valor</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="txBody"></tbody>
+    </table>
+  </div>
+
+  <div class="bottom-row">
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Receita Mensal</span></div>
+      <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Metas do Mês</span></div>
+      <div id="goals" style="padding: 0.5rem 0;"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const months = ['Out','Nov','Dez','Jan','Fev','Mar'];
+const receita = [38000, 41000, 44500, 39000, 45800, 48230];
+const despesas = [26000, 28500, 30100, 27800, 29900, 31450];
+
+Chart.defaults.color = '#6B7280';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+Chart.defaults.font.family = 'Syne';
+
+const lineChart = new Chart(document.getElementById('lineChart'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [
+      {
+        label: 'Receita', data: receita,
+        borderColor: '#6366F1', backgroundColor: 'rgba(99,102,241,0.1)',
+        borderWidth: 2.5, tension: 0.4, fill: true, pointRadius: 4,
+        pointBackgroundColor: '#6366F1'
+      },
+      {
+        label: 'Despesas', data: despesas,
+        borderColor: '#EF4444', backgroundColor: 'rgba(239,68,68,0.06)',
+        borderWidth: 2, tension: 0.4, fill: true, pointRadius: 3,
+        pointBackgroundColor: '#EF4444'
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' } },
+      y: {
+        grid: { color: 'rgba(255,255,255,0.04)' },
+        ticks: { callback: v => 'R$' + (v/1000).toFixed(0) + 'k' }
+      }
+    }
+  }
+});
+
+new Chart(document.getElementById('doughnutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Vendas', 'Serviços', 'Outros', 'Assinaturas'],
+    datasets: [{
+      data: [45, 30, 15, 10],
+      backgroundColor: ['#6366F1','#22C55E','#F59E0B','#3B82F6'],
+      borderWidth: 0, hoverOffset: 8
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '70%',
+    plugins: { legend: { position: 'bottom', labels: { padding: 16, font: { size: 11 } } } }
+  }
+});
+
+new Chart(document.getElementById('barChart'), {
+  type: 'bar',
+  data: {
+    labels: months,
+    datasets: [{
+      data: receita,
+      backgroundColor: months.map((_, i) => i === months.length - 1 ? '#6366F1' : 'rgba(99,102,241,0.3)'),
+      borderRadius: 6, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { callback: v => 'R$' + (v/1000).toFixed(0) + 'k' } }
+    }
+  }
+});
+
+const transactions = [
+  { desc: 'Pagamento Cliente A', cat: '💼 Serviços', date: '24/03', value: 3500, type: 'in', status: 'ok' },
+  { desc: 'Assinatura Vercel', cat: '☁️ Software', date: '23/03', value: -89, type: 'out', status: 'ok' },
+  { desc: 'Projeto E-commerce', cat: '💼 Serviços', date: '22/03', value: 8200, type: 'in', status: 'pend' },
+  { desc: 'Freelancer Design', cat: '🎨 Equipe', date: '21/03', value: -1200, type: 'out', status: 'ok' },
+  { desc: 'Licença Adobe', cat: '☁️ Software', date: '20/03', value: -320, type: 'out', status: 'ok' },
+  { desc: 'Consultoria TI', cat: '💼 Serviços', date: '19/03', value: 2800, type: 'in', status: 'ok' },
+  { desc: 'Hospedagem AWS', cat: '☁️ Infra', date: '18/03', value: -540, type: 'out', status: 'ok' },
+  { desc: 'Projeto Dashboard', cat: '💼 Serviços', date: '17/03', value: 5500, type: 'in', status: 'pend' },
+];
+
+function renderTable(data) {
+  document.getElementById('txBody').innerHTML = data.map(t => `
+    <tr>
+      <td style="font-weight:500">${t.desc}</td>
+      <td><span class="tx-cat" style="background:var(--surface2)">${t.cat}</span></td>
+      <td style="color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:0.8rem">${t.date}/2025</td>
+      <td class="tx-amount ${t.type === 'in' ? 'tx-in' : 'tx-out'}">${t.type === 'in' ? '+' : ''}R$ ${Math.abs(t.value).toLocaleString('pt-BR')}</td>
+      <td><span class="tx-status ${t.status === 'ok' ? 'status-ok' : 'status-pend'}">${t.status === 'ok' ? 'Concluído' : 'Pendente'}</span></td>
+    </tr>
+  `).join('');
+}
+renderTable(transactions);
+
+function filterTable(q) {
+  renderTable(transactions.filter(t => t.desc.toLowerCase().includes(q.toLowerCase()) || t.cat.toLowerCase().includes(q.toLowerCase())));
+}
+
+const goals = [
+  { label: 'Meta de Receita', current: 48230, target: 50000, color: '#6366F1' },
+  { label: 'Redução de Despesas', current: 68, target: 100, color: '#22C55E' },
+  { label: 'Novas Propostas', current: 7, target: 10, color: '#F59E0B' },
+];
+
+document.getElementById('goals').innerHTML = goals.map(g => {
+  const pct = Math.min(100, Math.round((g.current / g.target) * 100));
+  return `
+    <div style="margin-bottom:1.5rem">
+      <div style="display:flex;justify-content:space-between;margin-bottom:0.4rem">
+        <span style="font-size:0.83rem">${g.label}</span>
+        <span style="font-size:0.75rem;color:var(--muted);font-family:'IBM Plex Mono',monospace">${pct}%</span>
+      </div>
+      <div style="height:6px;background:var(--surface2);border-radius:3px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${g.color};border-radius:3px;transition:width 1s ease"></div>
+      </div>
+    </div>
+  `;
+}).join('');
+
+function exportCSV() {
+  const rows = [['Descrição','Categoria','Data','Valor','Status']];
+  transactions.forEach(t => rows.push([t.desc, t.cat, t.date, t.value, t.status]));
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'transacoes.csv';
+  a.click();
+}
+
+function updateData(months) {
+  const btn = document.querySelector('.btn-export');
+  btn.textContent = '↻ Atualizando...';
+  setTimeout(() => btn.textContent = '↓ Exportar CSV', 800);
+}
+</script>
+</body>
+</html>
